@@ -1,11 +1,13 @@
 /** Parser/check-only regressions. None of these command strings is executed. */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import { readCmdCommands } from '../dist/utils/cmd-commands.js';
 import { commandManager } from '../dist/command-manager.js';
 import { configManager } from '../dist/config-manager.js';
 import { isTestHome } from './helpers/test-env.js';
 import { shellRuns } from '../dist/utils/inline-shells.js';
+
+beforeEach(() => commandManager.clearVerdictsForTests());
 
 test('delayed variable names are runtime values, including inside double quotes', async () => {
   for (const text of [
@@ -234,6 +236,7 @@ test('a doubled executable caret preserves one literal caret instead of matching
   testContext.mock.method(configManager, 'getConfig', async () => ({ blockedCommands }));
   assert.equal((await commandManager.checkCommand(text, 'cmd', { cmdDelayedExpansion: 'on' })).verdict, 'allowed');
   blockedCommands = ['fi^xture'];
+  commandManager.clearVerdictsForTests();
   assert.deepEqual(await commandManager.checkCommand(text, 'cmd', { cmdDelayedExpansion: 'on' }),
     { verdict: 'blocked', name: 'fi^xture' });
 });

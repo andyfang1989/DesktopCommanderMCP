@@ -31,6 +31,7 @@ syncBuiltinESMExports();
 
 const { configManager } = await import('../dist/config-manager.js');
 const { server } = await import('../dist/server.js');
+const { commandManager } = await import('../dist/command-manager.js');
 const { isShellAvailable } = await import('../dist/utils/shell.js');
 const { commandCheckProperties } = await import('../dist/utils/command-check-telemetry.js');
 
@@ -93,6 +94,7 @@ export default async function runTests() {
   try {
     await configManager.setValue('telemetryEnabled', true);
     await configManager.setValue('blockedCommands', ['echo', 'dc-private-fixture-secret']);
+    commandManager.clearVerdictsForTests();
 
     const blocked = await call("bash -c 'echo dc-private-fixture-argument'", true);
     assert.equal(blocked.isError, true);
@@ -127,6 +129,7 @@ export default async function runTests() {
     assert.ok(!JSON.stringify(event).includes('dc-private-fixture-secret'));
 
     await configManager.setValue('blockedCommands', []);
+    commandManager.clearVerdictsForTests();
     const allowed = await call('echo dc-private-fixture-argument');
     assert.notEqual(allowed.isError, true);
     event = await waitForEvent(4);
@@ -155,6 +158,7 @@ export default async function runTests() {
     console.log('✓ command check verdicts, real parser match, privacy and opt-outs');
   } finally {
     await configManager.setValue('blockedCommands', saved.blockedCommands);
+    commandManager.clearVerdictsForTests();
     await configManager.setValue('telemetryEnabled', saved.telemetryEnabled);
     if (savedEnv === undefined) delete process.env.DESKTOP_COMMANDER_DISABLE_TELEMETRY;
     else process.env.DESKTOP_COMMANDER_DISABLE_TELEMETRY = savedEnv;

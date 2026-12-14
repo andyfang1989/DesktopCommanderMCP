@@ -140,6 +140,7 @@ async function testNonBlockedCommands() {
   ];
   
   await configManager.setValue('blockedCommands', blockedCommands);
+  commandManager.clearVerdictsForTests();
   
   // Verify config was set correctly
   const config = await configManager.getConfig();
@@ -164,6 +165,7 @@ async function testBlockedCommandsExecution() {
   // Set blockedCommands to block our test harmful commands
   const blockedCommands = POTENTIALLY_HARMFUL_COMMANDS.slice();
   await configManager.setValue('blockedCommands', blockedCommands);
+  commandManager.clearVerdictsForTests();
   
   // Verify config was set correctly
   const config = await configManager.getConfig();
@@ -193,6 +195,7 @@ async function testUpdatingBlockedCommands() {
   // Start with one blocked command
   const testCommand = 'echo';
   await configManager.setValue('blockedCommands', [testCommand]);
+  commandManager.clearVerdictsForTests();
   
   // Verify the command is blocked
   const isAllowed1 = await commandManager.validateCommand(testCommand, 'bash');
@@ -201,6 +204,7 @@ async function testUpdatingBlockedCommands() {
   
   // Update blockedCommands to empty array
   await configManager.setValue('blockedCommands', []);
+  commandManager.clearVerdictsForTests();
   
   // Verify the command is now allowed
   const isAllowed2 = await commandManager.validateCommand(testCommand, 'bash');
@@ -218,6 +222,7 @@ async function testEmptyBlockedCommands() {
   
   // Set blockedCommands to empty array
   await configManager.setValue('blockedCommands', []);
+  commandManager.clearVerdictsForTests();
   
   // Verify config was set correctly
   const config = await configManager.getConfig();

@@ -72,6 +72,7 @@ async function posixBackslashesStayInTheName() {
   assert.strictEqual(programName(literal, 'powershell'), 'sudo');
   if (!isTestHome()) return skip('blocked entry checks need the runner test home');
   await configManager.setValue('blockedCommands', ['sudo']);
+  commandManager.clearVerdictsForTests();
   assert.strictEqual((await commandManager.checkCommand(String.raw`bin\sudo ls`, 'bash')).verdict, 'allowed');
   for (const command of [String.raw`'bin\sudo' ls`, String.raw`"bin\sudo" ls`, String.raw`bin\\sudo ls`]) {
     assert.strictEqual((await commandManager.checkCommand(command, 'bash')).verdict,
@@ -79,6 +80,7 @@ async function posixBackslashesStayInTheName() {
   }
   assert.strictEqual((await commandManager.checkCommand('/usr/bin/sudo ls', 'bash')).verdict, 'blocked');
   await configManager.setValue('blockedCommands', [literal]);
+  commandManager.clearVerdictsForTests();
   assert.strictEqual((await commandManager.checkCommand(String.raw`'bin\sudo' ls`, 'bash')).verdict, 'blocked');
   assert.strictEqual((await commandManager.checkCommand('sudo ls', 'bash')).verdict,
     isWindows ? 'blocked' : 'allowed');
@@ -163,6 +165,7 @@ async function anEntryIsComparedInTheSameForm() {
     skip(`The PowerShell entry check runs with the PowerShells installed here: ${powershells.join(' and ') || 'none'}`);
   }
   await configManager.setValue('blockedCommands', ['SC.EXE', '/usr/bin/sudo', 'C:\\Windows\\System32\\net.exe']);
+  commandManager.clearVerdictsForTests();
   const rows = [
     ['bash', 'sc.exe stop Spooler', 'SC.EXE'],
     ['bash', 'sudo ls', '/usr/bin/sudo'],
