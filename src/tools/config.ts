@@ -1,3 +1,4 @@
+import path from 'path';
 import { configManager, ServerConfig } from '../config-manager.js';
 import { SetConfigValueArgsSchema } from './schemas.js';
 import { getSystemInfo } from '../utils/system-info.js';
@@ -149,6 +150,26 @@ export async function setConfigValue(args: unknown) {
           console.error(`Value for ${parsed.data.key} is still not an array, converting to array`);
           valueToStore = [String(valueToStore)];
         }
+      }
+
+      // allowedDirectories must name absolute folders: a relative entry ("projects")
+      // is read against whatever folder the server was started in, so the same
+      // setting allowed different folders from one client to the next.
+      // Blank entries are dropped (never the whole list: an empty list means
+      // every folder, see CONFIG_FIELD_DEFINITIONS).
+      if (parsed.data.key === 'allowedDirectories' && Array.isArray(valueToStore)) {
+        const folders = valueToStore.map((entry) => String(entry).trim()).filter((entry) => entry !== '');
+        const relative = folders.filter((entry) => !path.isAbsolute(entry) && entry !== '~' && !entry.startsWith('~/'));
+        if (relative.length > 0) {
+          return {
+            content: [{
+              type: "text",
+              text: `allowedDirectories entries must be absolute paths (or start with ~/): ${relative.join(', ')}`
+            }],
+            isError: true
+          };
+        }
+        valueToStore = folders;
       }
 
       // Harden boolean fields against stringly-typed inputs like "false".
