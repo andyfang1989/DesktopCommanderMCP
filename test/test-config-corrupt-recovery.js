@@ -8,11 +8,9 @@ import { fileURLToPath } from 'node:url';
 const TEST_FILE = fileURLToPath(import.meta.url);
 // The worker's whole run. It is about 4 s here: the config manager re-reads a
 // file that doesn't parse for at least 1 s before calling it corrupt, and the
-// worker meets that three times (startup, mutation, watcher). The wait ends
+// worker meets that twice (startup, mutation). The wait ends
 // when the worker is done, so this much holds up on a loaded machine
 const TIMEOUT_MS = 60_000;
-// The watcher's recovery, about 1 s here; a watcher that never recovers fails at it
-const WATCHER_TIMEOUT_MS = 30_000;
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function worker() {
@@ -57,22 +55,8 @@ async function worker() {
   assert.equal(mutationEvent.backup_created, true);
   assert.equal(mutationEvent.recovered_by_other_process, false);
 
-  // A malformed external edit must be recovered by the file watcher even if no
-  // tool/config mutation happens afterward. Let watcher notifications from the
-  // previous mutation settle first; one process can legitimately observe the
-  // same corruption through both paths.
-  await sleep(200);
-  const beforeWatcherCorruption = events.length;
-  writeFileSync(CONFIG_FILE, '{"telemetryEnabled": false, "watcher": {');
-  const watcherDeadline = Date.now() + WATCHER_TIMEOUT_MS;
-  let watcherEvent;
-  while (!watcherEvent && Date.now() < watcherDeadline) {
-    watcherEvent = events.slice(beforeWatcherCorruption).find((event) => event.phase === 'watcher');
-    if (!watcherEvent) await sleep(25);
-  }
-  assert.ok(watcherEvent, 'watcher should report and recover the externally corrupted config');
-  assert.equal(watcherEvent.backup_created, true);
-  assert.doesNotThrow(() => JSON.parse(readFileSync(CONFIG_FILE, 'utf8')));
+  // The watcher no longer repairs a corrupt external edit itself: the next
+  // config write does, which the mutation phase above covers.
 
   process.send?.({ type: 'done' });
 }
@@ -105,7 +89,7 @@ async function parent() {
         if (code && code !== 0) { clearTimeout(timer); reject(new Error(`worker exited ${code}`)); }
       });
     });
-    console.log('✓ corrupt config is backed up, recovered, classified, and observable at startup, mutation, and watcher time');
+    console.log('✓ corrupt config is backed up, recovered, classified, and observable at startup and mutation time');
   } finally {
     const exited = child.exitCode !== null || child.signalCode !== null
       ? Promise.resolve()

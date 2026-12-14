@@ -1,6 +1,6 @@
 import fs from 'fs/promises';
 import path from 'path';
-import { existsSync, watch, type FSWatcher } from 'fs';
+import { existsSync, readFileSync, watch, type FSWatcher } from 'fs';
 import { mkdir } from 'fs/promises';
 import os from 'os';
 import lockfile from 'proper-lockfile';
@@ -509,7 +509,7 @@ class ConfigManager {
       this.watcher = watch(dir, { persistent: false }, (_event, changed) => {
         if (changed && changed.toString() !== filename) return;
         if (this.reloadTimer) clearTimeout(this.reloadTimer);
-        this.reloadTimer = setTimeout(() => void this.reloadConfigFromDisk(), 20);
+        this.reloadTimer = setTimeout(() => this.reloadConfigFromDisk(), 20);
       });
       this.watcher.on('error', (error) => console.error('Config watcher error:', error));
     } catch (error) {
@@ -517,20 +517,34 @@ class ConfigManager {
     }
   }
 
-  private async reloadConfigFromDisk(): Promise<void> {
+  /**
+   * Applies an external edit of config.json. It reads and applies in one step:
+   * the async read awaited in between, so when two edits came close together
+   * the older read could finish last and put the older config back. Reading
+   * the file synchronously takes well under a millisecond (config.json is a few
+   * KB). Any other failure reaches the process's error handler, which logs it.
+   */
+  private reloadConfigFromDisk(): void {
+    let text: string;
     try {
-      let latest: ServerConfig;
-      try {
-        latest = await this.readConfigFromDisk();
-      } catch (error) {
-        if (!(error instanceof SyntaxError)) throw error;
-        latest = await this.withConfigLock(() => this.recoverCorruptConfig('watcher'));
-      }
-      for (const mutate of this.pendingMutations) mutate(latest);
-      this.config = { ...latest, version: VERSION };
+      text = readFileSync(this.configPath, 'utf8');
     } catch (error: any) {
-      if (error?.code !== 'ENOENT') console.error('Failed to reload config:', error);
+      // Gone between the event and the read (an editor saving by rename): its next event reloads it
+      if (error?.code === 'ENOENT') return;
+      throw error;
     }
+    let latest: ServerConfig;
+    try {
+      latest = parseConfig(text);
+    } catch (error) {
+      // Half-written (an older version writing in place, #697) or broken by
+      // hand: the next change event reloads it, and the next config write
+      // repairs it (performConfigMutation)
+      if (error instanceof SyntaxError) return;
+      throw error;
+    }
+    for (const mutate of this.pendingMutations) mutate(latest);
+    this.config = { ...latest, version: VERSION };
   }
 
   /**
