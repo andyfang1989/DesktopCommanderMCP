@@ -20,6 +20,7 @@ const posixOnly = {
 before(async () => {
   assert.ok(isTestHome(), 'Use the standard isolated test runner');
   await configManager.setValue('blockedCommands', ['fixture_blocked']);
+  commandManager.clearVerdictsForTests();
 });
 
 test('explicit POSIX and CMD names retain ps1 while PowerShell removes it', async () => {
@@ -108,10 +109,12 @@ test('real wrappers and exact blocked ps1 entries remain checked', async () => {
       assert.equal((await commandManager.checkCommand(text, 'bash')).verdict, 'blocked', text);
     }
     await configManager.setValue('blockedCommands', ['fixture_blocked.ps1']);
+    commandManager.clearVerdictsForTests();
     try {
       assert.equal((await commandManager.checkCommand('fixture_blocked.ps1 value', 'bash')).verdict, 'blocked');
     } finally {
       await configManager.setValue('blockedCommands', ['fixture_blocked']);
+      commandManager.clearVerdictsForTests();
     }
   });
 });

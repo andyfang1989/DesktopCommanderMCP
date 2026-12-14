@@ -434,7 +434,31 @@ class CommandManager {
     checkCommandDetailed(
         command: string, shell: string, options: CommandReadOptions = {}, reviewedRules: ReadonlySet<string> = new Set()
     ): Promise<DetailedCommandCheck> {
-        return this.checkText(command, shell, new Map(), options, reviewedRules);
+        return this.checkText(command, shell, this.verdictsFor(reviewedRules), options, reviewedRules);
+    }
+
+    /**
+     * Verdicts already worked out, kept for the server's lifetime. A verdict
+     * depends only on the command's text, the shell that reads it and how cmd
+     * expands it (checkText's key), plus the reviewed rules, so a command an
+     * agent runs again (npm test, git status) is answered without reading it
+     * again: reading is most of a check's time.
+     */
+    private readonly verdicts = new Map<string, Map<string, Promise<DetailedCommandCheck>>>();
+
+    private verdictsFor(reviewedRules: ReadonlySet<string>): Map<string, Promise<DetailedCommandCheck>> {
+        const rulesKey = [...reviewedRules].sort().join('\0');
+        let checked = this.verdicts.get(rulesKey);
+        if (checked === undefined) {
+            checked = new Map();
+            this.verdicts.set(rulesKey, checked);
+        }
+        return checked;
+    }
+
+    /** Forgets every verdict, for tests that change blockedCommands between checks */
+    clearVerdictsForTests(): void {
+        this.verdicts.clear();
     }
 
     /**

@@ -12,6 +12,7 @@ let calls;
 
 before(() => assert.ok(isTestHome(), 'Use the standard isolated test home'));
 beforeEach(() => {
+  commandManager.clearVerdictsForTests();
   originalRead = commandManager.readCommands;
   originalConfig = configManager.getConfig;
   calls = [];

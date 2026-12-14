@@ -1,12 +1,14 @@
 /** Parse/check only: no command string or requested shell in these cases is executed. */
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { beforeEach } from 'node:test';
 import { isTestHome } from './helpers/test-env.js';
 
 assert.ok(isTestHome(), 'run through the isolated test runner');
 const { readPosixCommands } = await import('../dist/utils/posix-commands.js');
 const { commandManager } = await import('../dist/command-manager.js');
 const { withStartedPrograms } = await import('../dist/utils/command-wrappers.js');
+
+beforeEach(() => commandManager.clearVerdictsForTests());
 const shell = '/not-installed/partial-posix-shell';
 const complete = { name: 'echo', words: ['echo'], written: ['echo'], wordTexts: ['echo'],
   start: 0, nameAtRunTime: false };
@@ -108,6 +110,7 @@ test('only the shared typed argument error gets unreadable-input handling', asyn
       { verdict: 'failed', reason: 'bounded input' });
     assert.equal(logged, 0);
     commandManager.readCommands = async () => { throw new Error('bounded input'); };
+    commandManager.clearVerdictsForTests();
     assert.deepEqual(await commandManager.checkCommand('echo ok', shell),
       { verdict: 'failed', reason: 'bounded input' });
     assert.equal(logged, 1, 'an unrelated exception retains the existing server-error path');
