@@ -407,7 +407,6 @@ export async function validatePath(requestedPath: string, { entry = false }: { e
         validationOperation(),
         FILE_OPERATION_TIMEOUTS.PATH_VALIDATION,
         `Path validation operation`, // Generic name for telemetry
-        null
     );
 
     if (result === null) {

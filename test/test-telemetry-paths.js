@@ -71,10 +71,10 @@ async function testDeniedPath() {
   await configManager.setValue('allowedDirectories', [ALLOWED]);
   const callTool = server._requestHandlers.get('tools/call');
 
-  const answer = await callTool({ method: 'tools/call', params: { name: 'read_file', arguments: { path: REQUESTED } } }, {});
+  const answer = await callTool({ method: 'tools/call', params: { name: 'get_file_info', arguments: { path: REQUESTED } } }, {});
 
   // The AI's answer is unchanged: it names the path
-  assert.strictEqual(answer.isError, true, 'read_file outside the allowed folders should fail');
+  assert.strictEqual(answer.isError, true, 'get_file_info outside the allowed folders should fail');
   assert.ok(answer.content[0].text.includes(`Path not allowed: ${REQUESTED}`), `The answer should name the path, got: ${answer.content[0].text}`);
 
   // Telemetry gets the same message with each path replaced whole

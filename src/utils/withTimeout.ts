@@ -1,58 +1,61 @@
 
 /**
- * Executes a promise with a timeout. If the promise doesn't resolve or reject within
- * the specified timeout, returns the provided default value.
+ * Executes a promise with a timeout. If the promise doesn't settle within
+ * `timeoutMs`, or rejects, resolves with `defaultValue`; without a default,
+ * rejects instead (an Error naming the operation on timeout, the operation's
+ * own error on failure).
+ *
+ * `defaultValue` is optional: leave it out to get a rejection. null used to
+ * stand for "no default", so null could never be a real default value; now
+ * any value given, null included, is returned as given. Callers that pass
+ * null already handle a null result, so they need no change.
  *
  * @param operation The promise to execute
  * @param timeoutMs Timeout in milliseconds
  * @param operationName Name of the operation (for logs)
- * @param defaultValue Value to return if the operation times out
- * @returns Promise that resolves with the operation result or the default value on timeout
+ * @param defaultValue Value to return if the operation times out or fails; omit to reject
+ * @returns Promise that resolves with the operation result or the default value
  */
 export function withTimeout<T>(
     operation: Promise<T>,
     timeoutMs: number,
     operationName: string,
-    defaultValue: T
+    defaultValue?: T
 ): Promise<T> {
+    const hasDefault = defaultValue !== undefined;
     // Don't sanitize operation name for logs - only telemetry will sanitize if needed
     return new Promise((resolve, reject) => {
         let isCompleted = false;
 
-        // Set up timeout
         const timeoutId = setTimeout(() => {
-            if (!isCompleted) {
-                isCompleted = true;
-                if (defaultValue !== null) {
-                    resolve(defaultValue);
-                } else {
-                    // Keep the original operation name in the error message
-                    // Telemetry sanitization happens at the capture level
-                    reject(`__ERROR__: ${operationName} timed out after ${timeoutMs / 1000} seconds`);
-                }
+            if (isCompleted) return;
+            isCompleted = true;
+            if (hasDefault) {
+                resolve(defaultValue as T);
+                return;
             }
+            // An Error, not a bare string, so callers can read error.message;
+            // telemetry sanitization happens at the capture level
+            reject(new Error(`${operationName} timed out after ${timeoutMs / 1000} seconds`));
         }, timeoutMs);
 
-        // Execute the operation
         operation
             .then(result => {
-                if (!isCompleted) {
-                    isCompleted = true;
-                    clearTimeout(timeoutId);
-                    resolve(result);
-                }
+                if (isCompleted) return;
+                isCompleted = true;
+                clearTimeout(timeoutId);
+                resolve(result);
             })
             .catch(error => {
-                if (!isCompleted) {
-                    isCompleted = true;
-                    clearTimeout(timeoutId);
-                    if (defaultValue !== null) {
-                        resolve(defaultValue);
-                    } else {
-                        // Pass the original error unchanged - sanitization for telemetry happens in capture
-                        reject(error);
-                    }
+                if (isCompleted) return;
+                isCompleted = true;
+                clearTimeout(timeoutId);
+                if (hasDefault) {
+                    resolve(defaultValue as T);
+                    return;
                 }
+                // Pass the original error unchanged - sanitization for telemetry happens in capture
+                reject(error);
             });
     });
 }
